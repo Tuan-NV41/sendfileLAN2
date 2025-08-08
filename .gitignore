@@ -9,9 +9,6 @@
 .externalNativeBuild/
 .cxx/
 
-# Node / misc
-node_modules/
-
 # Python
 __pycache__/
 *.pyc

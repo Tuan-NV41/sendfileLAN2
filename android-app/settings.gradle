@@ -18,5 +18,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LanShare"
+rootProject.name = "LanShare2"
 include(":app")

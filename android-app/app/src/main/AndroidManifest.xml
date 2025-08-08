@@ -1,17 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.example.lanshare">
+    package="com.example.lanshare2">
 
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
 
     <application
         android:allowBackup="false"
-        android:label="LanShare"
+        android:label="LanShare2"
         android:usesCleartextTraffic="false"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
-
-        <activity android:name=".ScanQrActivity" />
+        android:theme="@style/Theme.Material3.DayNight.NoActionBar">
 
         <activity android:name=".MainActivity"
             android:exported="true">

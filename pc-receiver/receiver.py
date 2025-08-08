@@ -1,4 +1,4 @@
-import os, ssl, secrets, hashlib, socket
+import json, os, ssl, secrets, hashlib, socket, base64
 from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, Request, Header, HTTPException, UploadFile, File
@@ -15,7 +15,6 @@ app = FastAPI()
 PAIR_TOKEN = None
 SESSION_TOKEN = None
 
-
 def local_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -26,7 +25,6 @@ def local_ip():
     finally:
         s.close()
     return ip
-
 
 def ensure_cert():
     if CERT_FILE.exists() and KEY_FILE.exists():
@@ -47,36 +45,37 @@ def ensure_cert():
     with open(KEY_FILE, "wb") as f:
         f.write(crypto.dump_privatekey(crypto.FILETYPE_PEM, k))
 
-
-def cert_fingerprint():
-    der = ssl.PEM_cert_to_DER_cert(open(CERT_FILE, "rt").read())
-    return hashlib.sha256(der).hexdigest()
-
+def cert_pem_b64():
+    return base64.b64encode(open(CERT_FILE, "rb").read()).decode("ascii")
 
 @app.get("/qr", response_class=FileResponse)
 def get_qr():
     global PAIR_TOKEN
     PAIR_TOKEN = secrets.token_urlsafe(24)
-    url = f"https://{local_ip()}:8443/pair?token={PAIR_TOKEN}"
-    img = qrcode.make(url)
+    payload = {
+        "url": f"https://{local_ip()}:8443",
+        "token": PAIR_TOKEN,
+        "certPemB64": cert_pem_b64(),
+        "pairPath": "/pair",
+        "uploadPath": "/upload"
+    }
+    txt = json.dumps(payload, separators=(",", ":"))
+    img = qrcode.make(txt)
     out = APP_DIR / "pair.png"
     img.save(out)
     return FileResponse(str(out), media_type="image/png")
-
 
 @app.post("/pair")
 def pair(request: Request, token: Optional[str] = None):
     global SESSION_TOKEN
     if token != PAIR_TOKEN:
         raise HTTPException(401, "Invalid or expired token")
-    print("\n=== YÊU CẦU GHÉP CẶP TỪ ANDROID ===")
-    print("Fingerprint (PC):", cert_fingerprint())
-    ans = input("Cho phép kết nối? (y/n): ").strip().lower()
+    print("\n=== PAIR REQUEST FROM ANDROID ===")
+    ans = input("Allow connection? (y/n): ").strip().lower()
     if ans != "y":
         raise HTTPException(403, "Denied by user")
     SESSION_TOKEN = secrets.token_urlsafe(32)
     return PlainTextResponse("paired", headers={"X-Session-Token": SESSION_TOKEN})
-
 
 @app.put("/upload")
 async def upload(
@@ -110,15 +109,8 @@ async def upload(
 
     return {"ok": True, "saved": str(dest)}
 
-
 if __name__ == "__main__":
     ensure_cert()
-    print("Fingerprint (SHA-256):", cert_fingerprint())
-    print("Sinh QR tại: https://<IP>:8443/qr")
-    uvicorn.run(
-        app,
-        host="0.0.0.0",
-        port=8443,
-        ssl_keyfile=str(KEY_FILE),
-        ssl_certfile=str(CERT_FILE),
-    )
+    print("Open QR at: https://<THIS_PC_IP>:8443/qr")
+    uvicorn.run(app, host="0.0.0.0", port=8443,
+                ssl_keyfile=str(KEY_FILE), ssl_certfile=str(CERT_FILE))
